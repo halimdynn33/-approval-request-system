@@ -2,7 +2,7 @@
 let requests = JSON.parse(localStorage.getItem('approvalRequests')) || [];
 let currentEditingId = null;
 let currentView = 'all'; // 'all' or 'weekly'
-const ADMIN_PASSWORD = 'admin123'; // In real application, this password should be stored securely
+const ADMIN_PASSWORD = 'Atlas2025'; // In real application, this password should be stored securely
 
 // DOM loaded functions
 document.addEventListener('DOMContentLoaded', function() {
@@ -26,9 +26,14 @@ function initializeApp() {
 }
 
 // Form submit handler
-function handleFormSubmit(e) {
+async function handleFormSubmit(e) {
     e.preventDefault();
     
+    // Calculate prices with VAT (20% KDV)
+    const calculatePriceWithVAT = (price) => {
+        return price ? (parseFloat(price) * 1.20).toFixed(2) : 0;
+    };
+
     const formData = {
         id: Date.now(),
         productName: document.getElementById('productName').value,
@@ -36,8 +41,11 @@ function handleFormSubmit(e) {
         mainCategory: document.getElementById('mainCategory').value,
         subCategory: document.getElementById('subCategory').value,
         priceTL: parseFloat(document.getElementById('priceTL').value) || 0,
+        priceTLWithVAT: calculatePriceWithVAT(document.getElementById('priceTL').value),
         priceUSD: parseFloat(document.getElementById('priceUSD').value) || 0,
+        priceUSDWithVAT: calculatePriceWithVAT(document.getElementById('priceUSD').value),
         priceEUR: parseFloat(document.getElementById('priceEUR').value) || 0,
+        priceEURWithVAT: calculatePriceWithVAT(document.getElementById('priceEUR').value),
         company: document.getElementById('company').value,
         status: document.getElementById('status').value,
         files: getUploadedFiles(),
@@ -50,16 +58,21 @@ function handleFormSubmit(e) {
         return;
     }
     
-    // Add request
-    requests.unshift(formData);
-    saveToLocalStorage();
-    renderRequests();
+    // Add request to database
+    const success = await DatabaseService.saveRequest(formData);
+    
+    if (success) {
+        // Add to local array
+        requests.unshift(formData);
+        saveToLocalStorage();
+        renderRequests();
+        showNotification('Request added successfully!', 'success');
+    } else {
+        showNotification('Error saving request to database!', 'error');
+    }
     
     // Clear form
     clearForm();
-    
-    // Success message
-    showNotification('Request added successfully!', 'success');
 }
 
 // Form validation
@@ -283,17 +296,29 @@ function createRequestCard(request) {
                     <div class="detail-label">Price (TL)</div>
                     <div class="detail-value">₺${request.priceTL.toLocaleString('tr-TR', {minimumFractionDigits: 2})}</div>
                 </div>
+                <div class="detail-item">
+                    <div class="detail-label">Price with VAT (TL)</div>
+                    <div class="detail-value">₺${request.priceTLWithVAT ? parseFloat(request.priceTLWithVAT).toLocaleString('tr-TR', {minimumFractionDigits: 2}) : (request.priceTL * 1.20).toFixed(2)}</div>
+                </div>
                 ` : ''}
                 ${request.priceUSD > 0 ? `
                 <div class="detail-item">
                     <div class="detail-label">Price (USD)</div>
                     <div class="detail-value">$${request.priceUSD.toLocaleString('en-US', {minimumFractionDigits: 2})}</div>
                 </div>
+                <div class="detail-item">
+                    <div class="detail-label">Price with VAT (USD)</div>
+                    <div class="detail-value">$${request.priceUSDWithVAT ? parseFloat(request.priceUSDWithVAT).toLocaleString('en-US', {minimumFractionDigits: 2}) : (request.priceUSD * 1.20).toFixed(2)}</div>
+                </div>
                 ` : ''}
                 ${request.priceEUR > 0 ? `
                 <div class="detail-item">
                     <div class="detail-label">Price (EUR)</div>
                     <div class="detail-value">€${request.priceEUR.toLocaleString('de-DE', {minimumFractionDigits: 2})}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Price with VAT (EUR)</div>
+                    <div class="detail-value">€${request.priceEURWithVAT ? parseFloat(request.priceEURWithVAT).toLocaleString('de-DE', {minimumFractionDigits: 2}) : (request.priceEUR * 1.20).toFixed(2)}</div>
                 </div>
                 ` : ''}
                 <div class="detail-item">
@@ -386,7 +411,7 @@ function closeStatusModal() {
 }
 
 // Update status
-function updateStatus() {
+async function updateStatus() {
     const password = document.getElementById('adminPassword').value;
     const newStatus = document.getElementById('newStatus').value;
     
@@ -408,22 +433,36 @@ function updateStatus() {
     // Update request
     const requestIndex = requests.findIndex(r => r.id === currentEditingId);
     if (requestIndex !== -1) {
-        requests[requestIndex].status = newStatus;
-        requests[requestIndex].updatedAt = new Date().toISOString();
-        saveToLocalStorage();
-        renderRequests();
-        closeStatusModal();
-        showNotification('Status updated successfully!', 'success');
+        // Update in database
+        const success = await DatabaseService.updateStatus(requests[requestIndex].id, newStatus);
+        
+        if (success) {
+            requests[requestIndex].status = newStatus;
+            requests[requestIndex].updatedAt = new Date().toISOString();
+            saveToLocalStorage();
+            renderRequests();
+            closeStatusModal();
+            showNotification('Status updated successfully!', 'success');
+        } else {
+            showNotification('Error updating status in database!', 'error');
+        }
     }
 }
 
 // Delete request
-function deleteRequest(requestId) {
+async function deleteRequest(requestId) {
     if (confirm('Are you sure you want to delete this request?')) {
-        requests = requests.filter(r => r.id !== requestId);
-        saveToLocalStorage();
-        renderRequests();
-        showNotification('Request deleted successfully!', 'success');
+        // Delete from database
+        const success = await DatabaseService.deleteRequest(requestId);
+        
+        if (success) {
+            requests = requests.filter(r => r.id !== requestId);
+            saveToLocalStorage();
+            renderRequests();
+            showNotification('Request deleted successfully!', 'success');
+        } else {
+            showNotification('Error deleting request from database!', 'error');
+        }
     }
 }
 

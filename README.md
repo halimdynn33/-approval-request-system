@@ -16,7 +16,7 @@ This project is a simple approval request system developed for internal company 
 ### Manager Features
 - **Status Update**: Password-protected status change
 - **Approval Options**: Approved by Onur, Approved by John, Approved by Zach
-- **Admin Password**: `admin123` (changeable)
+- **Admin Password**: `Atlas2025` (changeable)
 
 ### General Features
 - **Filtering**: Filter by status and category
@@ -55,7 +55,7 @@ approval-request-system/
 
 ### Status Update
 1. Click "Change Status" button on request card
-2. Enter admin password (`admin123`)
+2. Enter admin password (`Atlas2025`)
 3. Select new status
 4. Click "Update" button
 
